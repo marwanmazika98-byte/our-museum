@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Our Little Museum - Free Camera</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    html, body { width: 100%; height: 100dvh; overflow: hidden; background: #1a060e; color: #fff; }
+    canvas { display: block; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+
+    /* تعليمات التحكم */
+    .hint {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.55); padding: 8px 16px; border-radius: 20px;
+      font-size: 12px; color: #ffe6d5; z-index: 10; backdrop-filter: blur(4px);
+      text-align: center; pointer-events: none; width: min(92vw, 620px); line-height: 1.45;
+    }
+
+    /* أزرار التفاعل */
+    .ui-layer {
+      position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      display: flex; gap: 10px; z-index: 10; align-items: center; flex-wrap: wrap;
+      justify-content: center; width: min(94vw, 520px);
+    }
+    .btn {
+      padding: 12px 20px; border: none; border-radius: 30px; cursor: pointer;
+      font-weight: 600; font-size: 14px; transition: 0.25s ease;
+      background: rgba(255, 255, 255, 0.92); color: #3a0d1c;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3); -webkit-tap-highlight-color: transparent;
+    }
+    .btn:hover { transform: translateY(-2px); background: #fff; }
+
+    /* شاشة السؤال التفاعلية */
+    #question-modal {
+      position: fixed; inset: 0; background: rgba(15, 4, 10, 0.85);
+      display: none; justify-content: center; align-items: center; z-index: 20;
+      backdrop-filter: blur(6px); padding: 16px;
+    }
+    .screen-card {
+      background: #fff; color: #2d0a16; padding: 32px 22px; border-radius: 20px;
+      border: 6px solid #f7a8b8; text-align: center; width: 100%; max-width: 520px;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.5); max-height: 86dvh; overflow-y: auto;
+    }
+    .cat { font-size: 46px; margin-bottom: 10px; }
+    .question-text { font-size: clamp(20px, 5vw, 26px); font-weight: 700; margin-bottom: 24px; line-height: 1.4; }
+    .btn-row { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; }
+    #yes-btn {
+      background: #3ecf8e; color: #fff; border: none; border-radius: 10px;
+      padding: 13px 28px; font-size: 19px; font-weight: bold; cursor: pointer;
+      transition: all 0.3s ease; -webkit-tap-highlight-color: transparent;
+    }
+    #no-btn {
+      background: #ff6b6b; color: #fff; border: none; border-radius: 10px;
+      padding: 13px 24px; font-size: 17px; font-weight: bold; cursor: pointer;
+      transition: all 0.3s ease; -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ورقة الرسالة */
+    #letter-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      display: none; justify-content: center; align-items: center; z-index: 30;
+      padding: 16px;
+    }
+    .letter-paper {
+      background: #fdfbf7; color: #1f1f1f; max-width: 560px; width: 100%;
+      max-height: 86dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 36px 24px; border-radius: 10px; position: relative;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6); font-family: Georgia, serif;
+      line-height: 1.9; direction: rtl; text-align: right;
+    }
+    .letter-paper small { color: #8c7a72; letter-spacing: 2px; font-size: 11px; text-transform: uppercase; display: block; }
+    .letter-paper h1 { font-size: clamp(22px, 5.5vw, 30px); margin: 12px 0 18px; font-weight: normal; line-height: 1.45; }
+    .letter-paper p { margin-bottom: 14px; font-size: 16px; color: #333; overflow-wrap: anywhere; }
+    .close-letter {
+      position: sticky; top: 0; float: left; border: none; background: rgba(253, 251, 247, 0.92);
+      font-size: 20px; cursor: pointer; color: #555; width: 34px; height: 34px; border-radius: 50%;
+      display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+  </style>
+</head>
+<body>
+
+  
+
+  <div class="ui-layer">
+    <button class="btn" id="open-q-btn">Look at Screen ❤️</button>
+    <button class="btn" id="open-letter-btn">Read Letter ✉️</button>
+  </div>
+
+  <!-- شاشة السؤال -->
+  <div id="question-modal">
+    <div class="screen-card">
+      <div class="cat">🐱</div>
+      <div class="question-text" id="q-text">Do you love me? ❤️</div>
+      <div class="btn-row">
+        <button id="yes-btn">YES</button>
+        <button id="no-btn">NO</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- الرسالة -->
+  <div id="letter-modal">
+    <div class="letter-paper">
+      <button class="close-letter" aria-label="إغلاق" onclick="document.getElementById('letter-modal').style.display='none'">✕</button>
+      <small>A little piece of forever</small>
+      <h1>لبطتي حبيبتي الي مش طايقاني حاليا بس انا مقدرش اعيش من غيرها ولا ثانيه .</h1>
+      <p>حبيبتي ,</p>
+      <p> عارف ان الدنيا بينا دلوقتي مش حلوه خالص وعارف ان فيه بينا مشاكل كتير بس مش المشاكل دي هي الي تبعدك عني يمنه صح ؟ احنا وعدنا بعض نبقي سوه دايما ومنسبش بعض عارف ان الماسدج دي هتيجي متأخر بس ولله ولله كنت بتخانق مع ابويا وهبعتلك سكيرينات كمان عشان لو مش مصدقاني انا السايت دا عملتهولك عشان اعتزرلك فيه واقولك انا اسف علي كل كلمه قولتهالي اسف علي الطريقه الي كلمتك بيها اسف علي اي سوء تفاهم حصل بينا انا غلطان ؟ طبعا غلطان وغلطان اوي كمان ومعنديش تبرير لأي حاجه من الحاجات دي وبتمني انك تسامحيني علي اي كلمه قولتها دايقتك يست البنات كلها وحقك علي يبطتي انا بحبك ولله بس انا مبحبش انك تقوليلي مش هكمل عشان بحس انك مش بتحبيني مبقتيش عاوزاني ودا اكتر شعور انا بكرههو يمنوونتي حقك عليا ولله انا اسف و بتمني انك تسامحيني علي كل كلمه قولتهالك معنديش مبرر لأي حاجه قولتها غير اني فعلا غلطان عاوز اخش السنه الجديده وانتي معايا عاوز منبعدش عارف دلوقتي ان صعب نرجع زي الاول وانا مش طالب اننا نرجع زي الاول علي طول عشان عارف انها صعبه بس نحاول انا مستعد احاول عشانك عمري كلو عارف اني غلطت فحاجات كتير متتعدش وقولت كلام مينفعش يتقال بس حقك عليا سامحيني يكرملتي الاسم دا انا مقوتهوش من بدري مقولتوش من بدري اوي بس بحبو بحبو هو و منونتي بحب اي اسم فيه حاجه تبع منه عموما يعني 
+دا الكلام الي هضيفو دلوقتي طبعا انا بقولك رخامه وهو مش رخامه ولا حاجه لاء طبعا انا غيران عليكي وانتي عارفه غيران عليكي يمنه عشان انا فعلا ببحبك منه انا عمري ما لعبت او اتسليت بيكي ولا حتة ثانيه واحده معنديش مبرر لأي غلط عملتو لإني فعلا غلطان وبقولك انا اسف يمنه حقك عليا سامحيني عارف ان مش الكلام دا هو الي هيخليكي تسامحيني و تعدي الدنيا بس انا بقاي عليكي وعاوزك واي حاجه عملتها بتدل علي غير كده ف انا اسف الاكدي اني مقصدش خالص مش ببر غلطي انا غلطي ملوش تبرير انا عارف اني فعلا غلطان وغلطان اوي كمان بحبك يمنه ولله بحبك ومش انتي الشخص الي انا اسيبو لإني بحبك بجد بحبك فعلا يعني  سامحيني 🫀 🫀</p>
+    </div>
+  </div>
+
+  <!-- مكتبة Three.js + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    // 1. إعداد المشهد 3D
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2a0a18);
+    scene.fog = new THREE.Fog(0x2a0a18, 18, 48);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 2.6, 15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 2. التحكم الحر بالكاميرا (OrbitControls)
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 0.9;
+    controls.maxPolarAngle = Math.PI / 1.95; // عشان متنزلش تحت الأرض
+    controls.minDistance = 1;
+    controls.maxDistance = 35;
+    controls.target.set(0, 2.5, 4);
+
+    // 3. الإضاءة
+    const ambient = new THREE.AmbientLight(0xffe6d5, 0.9);
+    scene.add(ambient);
+    const pointLight1 = new THREE.PointLight(0xffb8a0, 1.1, 35);
+    pointLight1.position.set(0, 5.5, 8);
+    scene.add(pointLight1);
+    const pointLight2 = new THREE.PointLight(0xffd6cc, 0.9, 30);
+    pointLight2.position.set(0, 5.5, -10);
+    scene.add(pointLight2);
+
+    // 4. الأرضية والحوائط والسقف
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xf2e4d8 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 40), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x4a1026 });
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 8, 40), wallMat);
+    leftWall.position.set(-7, 4, 0);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 8, 40), wallMat);
+    rightWall.position.set(7, 4, 0);
+    scene.add(rightWall);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14.5, 8, 0.5), wallMat);
+    backWall.position.set(0, 4, -18);
+    scene.add(backWall);
+
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(14.5, 8, 0.5), wallMat);
+    frontWall.position.set(0, 4, 20);
+    scene.add(frontWall);
+
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 40),
+      new THREE.MeshStandardMaterial({ color: 0x2f0817, side: THREE.DoubleSide })
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 8;
+    scene.add(ceiling);
+
+    // دالة لكتابة الجمل على الحيطان كـ Texture
+    function createWallQuote(text, subtext, width = 7, height = 2.4) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 350;
+      const ctx = canvas.getContext('2d');
+
+      // خلفية شفافة بإطار خفيف ذهبي
+      ctx.fillStyle = 'rgba(26, 6, 14, 0.55)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#e6b89c';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+      // النص الرئيسي
+      ctx.fillStyle = '#fff3eb';
+      ctx.font = 'italic bold 54px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, subtext ? canvas.height / 2 - 28 : canvas.height / 2);
+
+      if (subtext) {
+        ctx.fillStyle = '#f7a8b8';
+        ctx.font = '32px Segoe UI, sans-serif';
+        ctx.fillText(subtext, canvas.width / 2, canvas.height / 2 + 52);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true });
+      return new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+    }
+
+    // 5. الجمل اللي على الحيطان (تظهر لما تلف الكاميرا يمين/شمال/ورا/فوق)
+    const quotes = [
+      // الحائط الأيسر
+      { text: "كل دقيقه عشتها معاكي هي احلي وقت ", sub: "is my favorite memory ♡", pos: [-6.68, 5.8, 10], rotY: Math.PI / 2 },
+      { text: "انتي بيتي الي بجري عليه", sub: "and my adventure all at once", pos: [-6.68, 5.8, 0], rotY: Math.PI / 2 },
+      { text: "هفضل احاول عشانك طول حياتي", sub: "I would still find you", pos: [-6.68, 5.8, -10], rotY: Math.PI / 2 },
+      // الحائط الأيمن
+      { text: "احلي حاجه فحياتي", sub: "my peace in the chaos", pos: [6.68, 5.8, 10], rotY: -Math.PI / 2 },
+      { text: "ضحكتك بعشها عشق", sub: "my favorite sight", pos: [6.68, 5.8, 0], rotY: -Math.PI / 2 },
+      { text: "ببقي مبسوط مووت وانا معاكي", sub: "when I'm with you", pos: [6.68, 5.8, -10], rotY: -Math.PI / 2 },
+      // الحائط اللي وراك (لما تلف الكاميرا 180 درجة)
+      { text: "بصي وراكي كده يهبله...", sub: "انا دايما معاكي وفضهرك ❤️", pos: [0, 4.2, 19.6], rotY: Math.PI },
+      // السقف (لما تبص لفوق)
+      { text: "النجمه الي منوره حياتي", sub: "can't compare to you ✨", pos: [0, 7.9, 2], rotX: Math.PI / 2 }
+    ];
+
+    quotes.forEach(q => {
+      const mesh = createWallQuote(q.text, q.sub);
+      mesh.position.set(...q.pos);
+      if (q.rotY) mesh.rotation.y = q.rotY;
+      if (q.rotX) mesh.rotation.x = q.rotX;
+      scene.add(mesh);
+    });
+
+    // 6. السجادة الحمراء
+    const carpet = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd83b65 })
+    );
+    carpet.rotation.x = -Math.PI / 2;
+    carpet.position.set(0, 0.02, -9);
+    scene.add(carpet);
+
+    // 7. الشموع على جانبي السجادة
+    const candleGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.45, 12);
+    const candleMat = new THREE.MeshStandardMaterial({ color: 0xfff5e4 });
+    const flameGeo = new THREE.SphereGeometry(0.08, 8, 8);
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+    for (let z = -15; z <= -2; z += 3) {
+      [-2.1, 2.1].forEach(x => {
+        const c = new THREE.Mesh(candleGeo, candleMat);
+        c.position.set(x, 0.22, z);
+        scene.add(c);
+        const f = new THREE.Mesh(flameGeo, flameMat);
+        f.position.set(x, 0.52, z);
+        scene.add(f);
+      });
+    }
+
+    // 8. إطارات الصور على الحائط
+    const frameGeo = new THREE.BoxGeometry(0.2, 3.0, 4.2);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xd4a373 });
+    const picGeo = new THREE.PlaneGeometry(3.8, 2.6);
+    const picColors = [0xf4a261, 0xe76f51, 0xe9c46a, 0x2a9d8f];
+
+    let idx = 0;
+    for (let z = 10; z >= -10; z -= 10) {
+      const fl = new THREE.Mesh(frameGeo, frameMat);
+      fl.position.set(-6.7, 2.7, z);
+      scene.add(fl);
+      const pl = new THREE.Mesh(picGeo, new THREE.MeshBasicMaterial({ color: picColors[idx % picColors.length] }));
+      pl.rotation.y = Math.PI / 2;
+      pl.position.set(-6.58, 2.7, z);
+      scene.add(pl);
+
+      const fr = new THREE.Mesh(frameGeo, frameMat);
+      fr.position.set(6.7, 2.7, z);
+      scene.add(fr);
+      const pr = new THREE.Mesh(picGeo, new THREE.MeshBasicMaterial({ color: picColors[(idx + 1) % picColors.length] }));
+      pr.rotation.y = -Math.PI / 2;
+      pr.position.set(6.58, 2.7, z);
+      scene.add(pr);
+      idx++;
+    }
+
+    // 9. الشاشة في آخر الممر وعليها جملة
+    const endScreen = createWallQuote("بتحبيني؟؟ ❤️", "دوسي علي  'Look at Screen' ", 8, 4.2);
+    endScreen.position.set(0, 3.6, -17.6);
+    scene.add(endScreen);
+
+    // 10. التحكم بالمشي عبر الكيبورد (WASD / الأسهم)
+    const keys = {};
+    window.addEventListener('keydown', (e) => keys[e.code] = true);
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    function handleKeyboardMovement() {
+      const speed = 0.14;
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      forward.normalize();
+
+      const right = new THREE.Vector3();
+      right.crossVectors(forward, camera.up).normalize();
+
+      if (keys['KeyW'] || keys['ArrowUp']) {
+        camera.position.addScaledVector(forward, speed);
+        controls.target.addScaledVector(forward, speed);
+      }
+      if (keys['KeyS'] || keys['ArrowDown']) {
+        camera.position.addScaledVector(forward, -speed);
+        controls.target.addScaledVector(forward, -speed);
+      }
+      if (keys['KeyA'] || keys['ArrowLeft']) {
+        camera.position.addScaledVector(right, -speed);
+        controls.target.addScaledVector(right, -speed);
+      }
+      if (keys['KeyD'] || keys['ArrowRight']) {
+        camera.position.addScaledVector(right, speed);
+        controls.target.addScaledVector(right, speed);
+      }
+    }
+
+    // أزرار الواجهة
+    document.getElementById('open-q-btn').addEventListener('click', () => {
+      document.getElementById('question-modal').style.display = 'flex';
+    });
+    document.getElementById('open-letter-btn').addEventListener('click', () => {
+      document.getElementById('letter-modal').style.display = 'flex';
+    });
+
+    // منطق زرار YES / NO
+    const phrases = [
+      "بتحبيني بجد يسكرتي؟؟ ❤️",
+      "متأكده.... 🙂",
+      "فعلا يعني ؟؟...",
+      "اخر فرصهههه..."
+    ];
+    let noCount = 0;
+    const yesBtn = document.getElementById('yes-btn');
+    const noBtn = document.getElementById('no-btn');
+    const qText = document.getElementById('q-text');
+
+    noBtn.addEventListener('click', () => {
+      noCount++;
+      qText.textContent = phrases[Math.min(noCount, phrases.length - 1)];
+      yesBtn.style.transform = `scale(${1 + noCount * 0.35})`;
+      noBtn.style.transform = `scale(${Math.max(0.4, 1 - noCount * 0.2)})`;
+    });
+
+    yesBtn.addEventListener('click', () => {
+      qText.textContent = "كنت عارف انك بتحبيني يهبله انا كمان بحبك ❤️";
+      noBtn.style.display = 'none';
+      yesBtn.style.display = 'none';
+      setTimeout(() => {
+        document.getElementById('question-modal').style.display = 'none';
+        document.getElementById('letter-modal').style.display = 'flex';
+      }, 1200);
+    });
+
+    // Animation loop
+    function animate() {
+      requestAnimationFrame(animate);
+      handleKeyboardMovement();
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
